@@ -45,13 +45,13 @@
 
 https://github.com/mort-lab/excel-mcp
 
-Локальный каталог:
+Локальный каталог отдельной копии сервера:
 
-`E:\WORK\COURSES\UI\mcp\excel-mcp`
+`E:\WORK\COURSES\UI\autonom_agent\excel-mcp-autonom`
 
 Интерпретатор сервера:
 
-`E:\WORK\COURSES\UI\mcp\excel-mcp\.venv\Scripts\python.exe`
+`..\excel-mcp-autonom\.venv\Scripts\python.exe` относительно корня агента.
 
 Ранее успешно проверен запуск MCP Server через Python:
 
@@ -517,7 +517,7 @@ OPENAI_MODEL=
 EXCEL_FILE_PATH=data/requests.xlsx
 EXCEL_SHEET_NAME=Заявки
 
-MCP_PYTHON_PATH=E:\WORK\COURSES\UI\mcp\excel-mcp\.venv\Scripts\python.exe
+MCP_PYTHON_PATH=../excel-mcp-autonom/.venv/Scripts/python.exe
 
 MCP_MAX_TOOL_CALLS=10
 MCP_TOOL_TIMEOUT_SECONDS=15

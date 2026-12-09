@@ -8,9 +8,22 @@
 
 ## Подготовка на Windows
 
-Нужны Python 3.12 и существующий Excel MCP Server с собственным окружением. Путь к интерпретатору сервера указан в `.env.example`.
+Нужны Python 3.12 и отдельная копия Excel MCP Server. Для этой версии агента используется коммит сервера `0c1d9cf6bde9c81a2252a22367928bcf68ef7e9d`. Разместите два репозитория в общей папке:
 
-В PowerShell из корня проекта выполните:
+```text
+autonom_agent/
+├── agent/
+└── excel-mcp-autonom/
+```
+
+В PowerShell из папки `excel-mcp-autonom` создайте окружение сервера:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+```
+
+В PowerShell из папки `agent` выполните:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -18,7 +31,7 @@ py -3.12 -m venv .venv
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 
-Укажите в `.env` значения `OPENAI_API_KEY` и `OPENAI_MODEL`. Для чата нужна модель с поддержкой вызова функций и Structured Outputs в Responses API. Сверьте `MCP_PYTHON_PATH` с расположением существующего сервера. Шаблон содержит остальные значения для учебной книги. [Документация OpenAI о структурированных ответах](https://developers.openai.com/api/docs/guides/structured-outputs)
+Укажите в `.env` значения `OPENAI_API_KEY` и `OPENAI_MODEL`. Для чата нужна модель с поддержкой вызова функций и Structured Outputs в Responses API. В шаблоне `MCP_PYTHON_PATH` указывает на интерпретатор соседней копии сервера. Если копия находится в другом месте, укажите в `.env` её путь. Относительные пути считаются от корня агента. [Документация OpenAI о структурированных ответах](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ## Инициализация учебной книги
 
