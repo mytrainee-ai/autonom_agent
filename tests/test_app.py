@@ -137,6 +137,42 @@ def _open_confirmation(app, run_turn, change):
     return app.session_state.pending_confirmation
 
 
+def test_switching_tabs_preserves_requests_state(dashboard, monkeypatch):
+    app, read, run_turn = dashboard
+    execute = AsyncMock()
+    monkeypatch.setattr(confirmations, "confirm_status", execute)
+    app.run()
+
+    requests, deals = app.get("tab")
+    assert (requests.label, deals.label) == ("Заявки", "Сделки")
+    assert app.session_state.workspace_tab == "Заявки"
+    assert not deals.children
+
+    run_turn.return_value = AgentReply("Заявка №103 в работе.", records=_SEED, filter_status="В работе")
+    app.chat_input[0].set_value("Покажи заявки в работе.").run()
+    pending = _open_confirmation(app, run_turn, _change())
+    history = list(app.session_state.messages)
+
+    app.session_state.workspace_tab = "Сделки"
+    app.run()
+    assert not app.exception
+    assert not app.get("tab")[1].children
+    assert not app.dataframe and not app.chat_input and not app.button
+    assert app.sidebar.expander[0].label.startswith("Ожидает подтверждения")
+
+    app.session_state.workspace_tab = "Заявки"
+    app.run()
+    assert _ids(app) == [103]
+    assert app.session_state.messages == history
+    assert len(app.chat_message) == len(history)
+    assert app.session_state.pending_confirmation == pending
+    assert app.button(key=f"confirm_{pending.operation_id}").label == "Подтвердить"
+    assert app.chat_input[0].proto.disabled
+    read.assert_awaited_once()
+    assert run_turn.await_count == 2
+    execute.assert_not_awaited()
+
+
 def test_confirm_consumes_operation_and_updates_same_journal(dashboard, monkeypatch):
     app, read, run_turn = dashboard
     change = _change()

@@ -1,4 +1,4 @@
-"""Страница Streamlit для работы с заявками."""
+"""Страница Streamlit приложения Excel AI Agent."""
 
 import asyncio
 import re
@@ -205,9 +205,7 @@ def _upgrade_journal(settings: Settings) -> None:
             )
 
 
-def main() -> None:
-    st.set_page_config(page_title="Excel AI Agent")
-    st.title("Excel AI Agent")
+def _show_requests() -> None:
     try:
         settings = load_settings()
     except SettingsError as error:
@@ -228,7 +226,6 @@ def main() -> None:
             state.setdefault(key, default)
     _upgrade_journal(settings)
 
-    st.subheader("Заявки")
     refresh, show_all = st.columns(2)
     reload_table = refresh.button("Обновить", key="refresh_table")
     if show_all.button("Показать все", key="show_all"):
@@ -263,7 +260,17 @@ def main() -> None:
                     st.text(text, width="stretch")
     with confirmation:
         _show_confirmation(settings)
-    _show_journal(state.journal)
+
+
+def main() -> None:
+    st.set_page_config(page_title="Excel AI Agent")
+    st.title("Excel AI Agent")
+    requests_tab, _ = st.tabs(["Заявки", "Сделки"], key="workspace_tab", on_change="rerun")
+    if requests_tab.open:
+        with requests_tab:
+            _show_requests()
+    if "journal" in st.session_state:
+        _show_journal(st.session_state.journal)
 
 
 main()
