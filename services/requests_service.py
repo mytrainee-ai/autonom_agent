@@ -5,7 +5,6 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from config.settings import ExcelSettings
@@ -22,6 +21,7 @@ from services.validation import (
     normalize_range,
     parse_table,
 )
+from services.workbook_access import WorkbookBusy, exclusive_workbook_write
 
 
 _TOOL_ARGUMENTS = {
@@ -30,7 +30,6 @@ _TOOL_ARGUMENTS = {
     "write_cell": {"cell", "value"},
     "write_range": {"start_cell", "data"},
 }
-_MUTATION_LOCK = Lock()
 
 
 class RequestsError(RuntimeError):
@@ -84,12 +83,11 @@ class StaleConfirmation(RejectedCall):
 
 @contextmanager
 def _exclusive_mutation() -> Iterator[None]:
-    if not _MUTATION_LOCK.acquire(blocking=False):
-        raise RejectedCall("Другая операция уже записывает данные. Повторите запрос после её завершения.")
     try:
-        yield
-    finally:
-        _MUTATION_LOCK.release()
+        with exclusive_workbook_write():
+            yield
+    except WorkbookBusy as error:
+        raise RejectedCall(str(error)) from error
 
 
 class RequestsOperation:

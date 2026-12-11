@@ -30,6 +30,7 @@ class Settings(ExcelSettings):
     openai_api_key: str = field(repr=False)
     openai_base_url: str
     openai_model: str
+    deals_max_model_calls: int = 10
 
 
 def _load_values(env_file: Path | None) -> dict[str, str | None]:
@@ -52,17 +53,18 @@ def _required(values: dict[str, str | None], name: str) -> str:
     return value
 
 
-def _excel_settings(values: dict[str, str | None]) -> ExcelSettings:
-    def positive_integer(name: str, default: int) -> int:
-        message = f"{name} должен быть положительным целым числом."
-        try:
-            value = int(_setting(values, name, str(default)))
-        except ValueError:
-            raise SettingsError(message) from None
-        if value <= 0:
-            raise SettingsError(message)
-        return value
+def _positive_integer(values: dict[str, str | None], name: str, default: int) -> int:
+    message = f"{name} должен быть положительным целым числом."
+    try:
+        value = int(_setting(values, name, str(default)))
+    except ValueError:
+        raise SettingsError(message) from None
+    if value <= 0:
+        raise SettingsError(message)
+    return value
 
+
+def _excel_settings(values: dict[str, str | None]) -> ExcelSettings:
     python_path = PROJECT_ROOT / _required(values, "MCP_PYTHON_PATH")
     excel_path = PROJECT_ROOT / _setting(values, "EXCEL_FILE_PATH", "data/requests.xlsx")
     if excel_path.suffix.lower() != ".xlsx":
@@ -75,9 +77,9 @@ def _excel_settings(values: dict[str, str | None]) -> ExcelSettings:
         excel_file_path=excel_path.resolve(),
         excel_sheet_name=sheet_name,
         mcp_python_path=python_path.resolve(),
-        mcp_max_tool_calls=positive_integer("MCP_MAX_TOOL_CALLS", 10),
-        mcp_tool_timeout_seconds=positive_integer("MCP_TOOL_TIMEOUT_SECONDS", 15),
-        mcp_connect_timeout_seconds=positive_integer("MCP_CONNECT_TIMEOUT_SECONDS", 30),
+        mcp_max_tool_calls=_positive_integer(values, "MCP_MAX_TOOL_CALLS", 10),
+        mcp_tool_timeout_seconds=_positive_integer(values, "MCP_TOOL_TIMEOUT_SECONDS", 15),
+        mcp_connect_timeout_seconds=_positive_integer(values, "MCP_CONNECT_TIMEOUT_SECONDS", 30),
     )
 
 
@@ -108,4 +110,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         openai_api_key=api_key,
         openai_base_url=base_url,
         openai_model=model,
+        deals_max_model_calls=_positive_integer(values, "DEALS_MAX_MODEL_CALLS", 10),
     )

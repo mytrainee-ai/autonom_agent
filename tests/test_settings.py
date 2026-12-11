@@ -11,7 +11,7 @@ from config.settings import PROJECT_ROOT, SettingsError, load_settings
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
     for name in os.environ:
-        if name.startswith(("OPENAI_", "EXCEL_", "MCP_")):
+        if name.startswith(("OPENAI_", "EXCEL_", "MCP_", "DEALS_")):
             monkeypatch.delenv(name, raising=False)
 
 
@@ -40,16 +40,19 @@ def test_loads_settings_and_anchors_workbook_to_project(env_file, monkeypatch):
     assert settings.mcp_max_tool_calls == 10
     assert settings.mcp_tool_timeout_seconds == 15
     assert settings.mcp_connect_timeout_seconds == 30
+    assert settings.deals_max_model_calls == 10
 
 
 def test_process_environment_overrides_dotenv(env_file, monkeypatch):
     monkeypatch.setenv("OPENAI_MODEL", "environment-model")
     monkeypatch.setenv("MCP_TOOL_TIMEOUT_SECONDS", "20")
+    monkeypatch.setenv("DEALS_MAX_MODEL_CALLS", "3")
 
     settings = load_settings(env_file)
 
     assert settings.openai_model == "environment-model"
     assert settings.mcp_tool_timeout_seconds == 20
+    assert settings.deals_max_model_calls == 3
 
 
 @pytest.mark.parametrize(
@@ -62,6 +65,7 @@ def test_process_environment_overrides_dotenv(env_file, monkeypatch):
         ("MCP_MAX_TOOL_CALLS", "0"),
         ("MCP_TOOL_TIMEOUT_SECONDS", "1.5"),
         ("MCP_CONNECT_TIMEOUT_SECONDS", "-1"),
+        ("DEALS_MAX_MODEL_CALLS", "0"),
         ("EXCEL_FILE_PATH", "requests.csv"),
         ("EXCEL_SHEET_NAME", " "),
     ],

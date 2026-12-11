@@ -7,7 +7,8 @@ from mcp_client.client import ToolCall
 from services.requests_service import DeniedCall
 
 
-OperationStatus = Literal["completed", "error", "pending", "cancelled", "recorded"]
+OperationStatus = Literal["waiting", "running", "completed", "error", "pending", "cancelled", "recorded"]
+JournalSection = Literal["Заявки", "Сделки"]
 _REDACTED = "[скрыто]"
 _SECRET_FIELDS = {
     "api_key", "apikey", "openai_api_key", "x_api_key", "authorization",
@@ -44,11 +45,27 @@ def _safe_event(event: ToolCall | DeniedCall, api_key: str) -> ToolCall | Denied
 
 
 @dataclass(frozen=True)
+class JournalStep:
+    after_events: int
+    text: str
+    plan: tuple[dict[str, Any], ...] = ()
+
+    def redact(self, api_key: str) -> "JournalStep":
+        return replace(self, text=_redact(self.text, api_key), plan=tuple(_redact(row, api_key) for row in self.plan))
+
+
+@dataclass(frozen=True)
 class JournalEntry:
     request: str
     events: tuple[ToolCall | DeniedCall, ...]
     status: OperationStatus
     outcome: str
+    operation_id: str | None = None
+    decisions: tuple[str, ...] = ()
+    section: JournalSection = "Заявки"
+    model_calls: int | None = None
+    steps: tuple[JournalStep, ...] = ()
+    model_call_limit: int | None = None
 
     @classmethod
     def start(
@@ -59,12 +76,24 @@ class JournalEntry:
         outcome: str,
         *,
         api_key: str,
+        operation_id: str | None = None,
+        decision: str | None = None,
+        section: JournalSection = "Заявки",
+        model_calls: int | None = None,
+        steps: tuple[JournalStep, ...] = (),
+        model_call_limit: int | None = None,
     ) -> "JournalEntry":
         return cls(
             _redact(request, api_key),
             tuple(_safe_event(event, api_key) for event in events),
             status,
             _redact(outcome, api_key),
+            operation_id,
+            (_redact(decision, api_key),) if decision else (),
+            section,
+            model_calls,
+            tuple(step.redact(api_key) for step in ((JournalStep(0, decision),) if decision else ()) + steps),
+            model_call_limit,
         )
 
     def update(
@@ -74,10 +103,18 @@ class JournalEntry:
         *,
         api_key: str,
         events: tuple[ToolCall | DeniedCall, ...] = (),
+        decision: str | None = None,
+        steps: tuple[JournalStep, ...] = (),
     ) -> "JournalEntry":
         return replace(
             self,
             events=self.events + tuple(_safe_event(event, api_key) for event in events),
             status=status,
             outcome=_redact(outcome, api_key),
+            decisions=self.decisions + ((_redact(decision, api_key),) if decision else ()),
+            steps=self.steps + tuple(
+                step.redact(api_key) for step in (
+                    ((JournalStep(len(self.events), decision),) if decision else ()) + steps
+                )
+            ),
         )

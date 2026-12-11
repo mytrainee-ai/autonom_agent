@@ -1,5 +1,5 @@
 from mcp_client.client import ToolCall, ToolResult
-from services.operation_log import JournalEntry
+from services.operation_log import JournalEntry, JournalStep
 from services.requests_service import DeniedCall
 
 
@@ -13,8 +13,11 @@ def test_operation_log_redacts_credentials_without_modifying_actual_event():
     )
     rejected = DeniedCall("write_cell", f"Отклонено {key}")
 
-    entry = JournalEntry.start(f"Запрос {key}", (original,), "pending", f"Итог {key}", api_key=key)
-    updated = entry.update("error", f"Ошибка {key}", api_key=key, events=(rejected,))
+    entry = JournalEntry.start(
+        f"Запрос {key}", (original,), "pending", f"Итог {key}", api_key=key,
+        steps=(JournalStep(1, f"План {key}", ({"Сделка": key, "token": "other-token"},)),),
+    )
+    updated = entry.update("error", f"Ошибка {key}", api_key=key, events=(rejected,), decision=f"Решение {key}")
 
     assert all(secret not in repr(updated) for secret in (key, "external-credential", "other-token"))
     assert updated.request == "Запрос [скрыто]"
@@ -23,3 +26,7 @@ def test_operation_log_redacts_credentials_without_modifying_actual_event():
     assert updated.events[1] == DeniedCall("write_cell", "Отклонено [скрыто]")
     assert original.result.data["data"] == [[101, key]]
     assert len(entry.events) == 1
+    assert updated.steps == (
+        JournalStep(1, "План [скрыто]", ({"Сделка": "[скрыто]", "token": "[скрыто]"},)),
+        JournalStep(1, "Решение [скрыто]"),
+    )

@@ -8,6 +8,7 @@ from typing import Any, Literal, cast
 from openai import APIError, AsyncOpenAI
 from openai.types.responses import ResponseInputParam, ResponseTextConfigParam
 
+from agent.model_calls import ModelCalls
 from agent.prompts import SYSTEM_PROMPT
 from agent.tool_adapter import to_function_tool
 from config.settings import Settings
@@ -57,6 +58,7 @@ class AgentReply:
     records: RequestRows | None = None
     filter_status: str | None = None
     request_id: int | None = None
+    model_calls: int = 0
 
 
 async def run_turn(
@@ -69,6 +71,7 @@ async def run_turn(
 ) -> AgentReply:
     """Обрабатывает сообщение и возвращает результат после закрытия MCP-сессии."""
     controller = RequestsController(settings)
+    model_calls = ModelCalls()
     operation = None
     try:
         async with AsyncOpenAI(
@@ -91,15 +94,18 @@ async def run_turn(
                         "актуальные данные через MCP. При неоднозначности уточни ID."
                     )
                 reply = await _respond(
-                    client, settings, operation, conversation, instructions, allow_add=allow_add
+                    client, settings, operation, conversation, instructions, model_calls, allow_add=allow_add
                 )
     except (McpConnectionError, RequestsError, TableError) as error:
         reply = AgentReply(str(error), error=True)
     except APIError:
         reply = AgentReply(_API_ERROR, error=True)
     if operation is None:
-        return reply
-    return replace(reply, events=operation.events, records=operation.records if not reply.error else None)
+        return replace(reply, model_calls=model_calls.count)
+    return replace(
+        reply, events=operation.events, records=operation.records if not reply.error else None,
+        model_calls=model_calls.count,
+    )
 
 
 async def _respond(
@@ -108,6 +114,7 @@ async def _respond(
     operation: RequestsOperation,
     history: ResponseInputParam,
     instructions: str,
+    model_calls: ModelCalls,
     *,
     allow_add: bool,
 ) -> AgentReply:
@@ -126,7 +133,8 @@ async def _respond(
     for step in range(settings.mcp_max_tool_calls + 1):
         can_call = terminal is None and step < settings.mcp_max_tool_calls
         try:
-            response = await client.responses.create(
+            response = await model_calls.create(
+                client,
                 model=settings.openai_model,
                 instructions=instructions,
                 input=history,

@@ -53,7 +53,7 @@ def test_reset_keeps_backup_when_final_verification_fails(tmp_path):
     session = McpSession(sdk, Implementation(name="fake", version="0"), (), 1)
 
     with pytest.raises(reset_excel.ResetError, match=r"Не удалось перечитать лист.+__reset_old_"):
-        asyncio.run(reset_excel._SheetReset(session, settings).run("Заявки"))
+        asyncio.run(reset_excel._reset_requests(session, settings))
 
     names = [event.name for event in session.calls]
     assert names[-1] == "read_range"
